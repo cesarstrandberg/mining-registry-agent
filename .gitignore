@@ -1,0 +1,14 @@
+# Stora datafiler (embeddings m.m.) - ska inte in i git
+data/
+*.parquet
+
+# Skärmdumpar
+*.pdf
+
+# Personliga anteckningar (mejl och mötesförberedelse)
+Description.TXT
+Moteforberedelse.txt
+
+# Python-skräp
+__pycache__/
+.venv/
