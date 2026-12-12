@@ -28,6 +28,20 @@ MINE_THRESHOLD = 0.9
 
 BASELINE_PROBABILITY_COLUMN = "mine_probability"
 
+# How much one hand-reviewed cell counts in retraining, compared with one automatic label.
+# Round 1 was retrained with weight 1. Step 8 then showed that x30 gives clearly higher
+# precision, so it is used from round 2 on. Kept per round so every round can be reproduced.
+FIRST_ROUND_REVIEW_WEIGHT = 1
+REVIEW_WEIGHT = 30
+
+
+def review_weight_for_round(round_number):
+    """Return the weight given to my reviewed cells when retraining after a round."""
+    if round_number == 1:
+        return FIRST_ROUND_REVIEW_WEIGHT
+
+    return REVIEW_WEIGHT
+
 
 def retrained_column(round_number):
     """
@@ -52,9 +66,25 @@ def reviewed_model_column(round_number):
     return retrained_column(round_number - 1)
 
 
+def build_round_parser(description):
+    """
+    Create a command-line parser that takes the review round, e.g. `python 07_evaluate_review.py 2`.
+
+    Args:
+        description: what the calling script does, shown in --help.
+
+    Returns:
+        ArgumentParser with a positional "round" argument; scripts may add more options.
+    """
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("round", type=int, nargs="?", default=1, help="review round (default 1)")
+
+    return parser
+
+
 def read_round_number(description):
     """
-    Read the review round from the command line, e.g. `python 05_select_sample.py 2`.
+    Read the review round from the command line.
 
     Args:
         description: what the calling script does, shown in --help.
@@ -62,8 +92,7 @@ def read_round_number(description):
     Returns:
         The round number, 1 if none was given.
     """
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("round", type=int, nargs="?", default=1, help="review round (default 1)")
+    parser = build_round_parser(description)
     round_number = parser.parse_args().round
     if round_number < 1:
         parser.error("round must be 1 or higher")

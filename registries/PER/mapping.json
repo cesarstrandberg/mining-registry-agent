@@ -1,0 +1,5 @@
+{"country": "PER",
+ "bbox": [-70.39, -13.13, -68.83, -12.24],
+ "fields": {"source_id": "CODIGOU", "name": "CONCESION", "status": "LEYENDA", "mineral": "SUSTANCIA",
+            "area_ha": "HECTAGIS", "date": "FEC_DENU"},
+ "status_values": {"TITULADO": "granted", "TRAMITE": "pending", "EXTINGUIDO": "expired"}}
