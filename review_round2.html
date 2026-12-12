@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Review mines</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #111; color: #eee; }
+  header { position: sticky; top: 0; z-index: 1; background: #111; display: flex; align-items: center;
+           gap: 16px; padding: 12px 16px; border-bottom: 1px solid #333; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding: 16px; }
+  .card { background: #1c1c1c; border: 3px solid #1c1c1c; border-radius: 8px; overflow: hidden; }
+  .card.mine { border-color: #22c55e; }
+  .card.not_mine { border-color: #ef4444; }
+  .card.unsure { border-color: #a3a3a3; }
+  .image { position: relative; aspect-ratio: 1; background: #222; }
+  .image img { width: 100%; height: 100%; display: block; }
+  .cell-outline { position: absolute; border: 2px solid #facc15; pointer-events: none;
+                  left: 32.2%; top: 32.2%;
+                  width: 35.6%; height: 35.6%; }
+  .number { position: absolute; top: 6px; left: 8px; font-weight: 600; text-shadow: 0 0 4px #000; }
+  .buttons { display: flex; gap: 6px; padding: 8px; }
+  button { flex: 1; font-size: 14px; padding: 8px; border-radius: 6px; border: 0; cursor: pointer;
+           background: #333; color: #eee; }
+  .card.mine .mine-button { background: #22c55e; color: #000; }
+  .card.not_mine .not-mine-button { background: #ef4444; }
+  .card.unsure .unsure-button { background: #a3a3a3; color: #000; }
+  #download { flex: 0; white-space: nowrap; background: #3b82f6; }
+  details { margin: 16px 16px 0; background: #1c1c1c; border-radius: 8px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 10px 24px; margin-top: 12px; }
+  .legend-item { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
+  .swatch { flex: 0 0 28px; height: 28px; border-radius: 4px; border: 1px solid #555; }
+  .verdict-mine { color: #22c55e; font-weight: 600; }
+  .verdict-not-mine { color: #ef4444; font-weight: 600; }
+  .verdict-depends { color: #a3a3a3; font-weight: 600; }
+</style></head><body>
+<header>
+  <div>
+    <strong>Round 2: is there mining inside the yellow square?</strong><br>
+    <small><b>Mine</b> = sand, ponds or dug-up ground in a clear part of the square, even if the rest is forest
+    · <b>Not a mine</b> = only forest, river, village or fields
+    · <b>Unsure</b> = can't tell what it is</small>
+  </div>
+  <span style="flex: 1"></span>
+  <span id="progress"></span>
+  <button id="download" onclick="downloadAnswers()">Download CSV</button>
+</header>
+<details open>
+  <summary>What the colours mean (click to hide)</summary>
+  <div class="legend">
+    <div class="legend-item"><span class="swatch" style="background: #d9c9a3"></span>
+      <div><span class="verdict-mine">Mine.</span> <b>Beige, white or pale yellow ground</b>:
+      bare sand and gravel the miners have dug up and washed. Usually in messy patches mixed with ponds.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #c98a3c"></span>
+      <div><span class="verdict-mine">Mine.</span> <b>Orange, gold or brown ponds</b>:
+      fresh mining pits full of muddy water. A strong sign of active mining.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #7fb59a"></span>
+      <div><span class="verdict-mine">Mine.</span> <b>Light green or turquoise ponds</b>:
+      settled mining ponds, coloured by fine clay. Many small ponds side by side is typical.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #3b6fb0"></span>
+      <div><span class="verdict-mine">Usually mine.</span> <b>Small bright blue spots</b>:
+      plastic tarps on miners' camps. A natural lake can also look blue when it reflects the sky.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #1d2620"></span>
+      <div><span class="verdict-depends">Depends.</span> <b>Black or very dark water</b>:
+      old abandoned ponds (mine, if there is sand around them) or natural forest lakes
+      (not a mine: smooth, curved shape surrounded by forest).</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #8c7a5b"></span>
+      <div><span class="verdict-depends">Depends.</span> <b>Brown river with sandbanks</b>:
+      natural if the sand sits on the inside of the river bends. Mining if there are pits and ponds along it.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #9a9a9a"></span>
+      <div><span class="verdict-depends">Depends.</span> <b>Grey</b>: roads, roofs and villages (not a mine),
+      or grey dug-up gravel (mine). Hazy grey over everything is just cloud or haze.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #2f4a2a"></span>
+      <div><span class="verdict-not-mine">Not a mine.</span> <b>Dark green, bumpy texture</b>: rainforest.</div></div>
+    <div class="legend-item"><span class="swatch" style="background: #8fae5d"></span>
+      <div><span class="verdict-not-mine">Not a mine.</span> <b>Smooth light green, straight edges</b>:
+      fields, pasture or regrowing forest. Mining rarely leaves straight lines.</div></div>
+  </div>
+</details>
+<main id="gallery"></main>
+<script>
+const CELLS = [{"id": "7455448828312892", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.89231282941522,-12.93962002972308,-69.88401751346295,-12.93153522914816&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455445269593413", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.92818419200862,-12.989925053837558,-69.91988719968694,-12.981840253262638&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455307236416033", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.98079188638621,-13.014358922693154,-69.9724940772752,-13.006274122118233&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455398843885633", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.99013566335606,-12.989925053837558,-69.98183867103438,-12.981840253262638&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455399753973208", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.03135134443401,-12.962616612175417,-70.02305526301903,-12.954531811600496&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455406156915970", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.04707412149335,-12.91374887446421,-70.03877966492081,-12.90566407388929&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396600331457", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.09574965178942,-12.951118320949254,-70.08745395329049,-12.943033520374334&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455400221213756", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0433106992063,-12.942494602529626,-70.03501528765199,-12.934409801954706&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455394918058990", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.07748926581696,-12.98705048103101,-70.06919236947839,-12.97896568045609&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396253391166", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.09697627890249,-12.945369175336161,-70.08868077172305,-12.93728437476124&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455432352624878", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.01356341637334,-12.824637117461442,-70.00527190558786,-12.816552316886522&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397088357741", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.07813069840873,-12.93962002972308,-70.06983538245646,-12.93153522914816&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396949271678", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.05978028291746,-12.948243748142708,-70.05148468008981,-12.940158947567788&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455401697001777", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.9779308998627,-12.930996311303465,-69.96963587057805,-12.922911510728545&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455394792178693", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0615114877024,-12.992799626644103,-70.05321439937453,-12.984714826069183&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455394814921237", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.05708632234075,-12.991362340240832,-70.04878928201884,-12.983277539665911&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455409737222853", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.9813763790598,-12.867755709559551,-69.9730834456597,-12.859670908984631&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455445881804045", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.91154400279682,-13.004297917870266,-69.90324653021305,-12.996213117295346&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455307272898867", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.96866211832327,-13.018670781902973,-69.9603641648996,-13.010585981328052&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455404039355864", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.12078572352203,-12.877816714382451,-70.11249245743238,-12.86973191380753&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455727648373892", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.09583158542317,-12.951118320949254,-69.08753588692424,-12.943033520374334&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455407511558476", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.9726884646094,-12.922372592883839,-69.96439372178466,-12.914287792308919&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455456318598247", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.93755985042132,-12.854820131930113,-69.92926734435001,-12.846735331355193&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455479555452076", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.94289237881293,-12.816013399041815,-69.93460115192835,-12.807928598466894&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455395272223652", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.06994572029902,-12.969803044191767,-70.06164939937383,-12.961718243616847&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396295472418", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.09762852484127,-12.936745456916546,-70.08933330446794,-12.928660656341625&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455479519406766", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.94018857728821,-12.823199831058165,-69.93189711383394,-12.815115030483245&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397313511469", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0639572982526,-12.942494602529626,-70.05566188669829,-12.934409801954706&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455398069341182", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.04503902694715,-12.98705048103101,-70.03674213060857,-12.97896568045609&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396708696543", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.07027232350167,-12.965491184981948,-70.06197614629993,-12.957406384407028&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397544126222", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.04930418183977,-13.005735204273526,-70.04100666119803,-12.997650403698605&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455394969657059", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.09231751507409,-12.975552189804846,-70.08402100243686,-12.967467389229926&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455396996844332", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.09140342723589,-12.94105731612635,-70.0831080634855,-12.93297251555143&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455406478038534", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.016107798714,-12.915186160867481,-70.00781329444719,-12.907101360292561&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455757495928519", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.18877117801142,-12.791579530186215,-69.18048075438736,-12.783494729611295&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397859497521", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.01267204938492,-13.01148434988662,-70.00437433645345,-13.0033995493117&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455480020437685", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.92971107549775,-12.805952394218924,-69.92142017956897,-12.797867593644003&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455445633563902", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.93146316691139,-12.985613194627737,-69.92316631855567,-12.977528394052817&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455400917269713", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.9984124948865,-12.951118320949254,-69.99011679638757,-12.943033520374334&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455400943541120", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.99398810258579,-12.952555607352528,-69.98569235624255,-12.944470806777607&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455400082592198", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0231568116221,-12.953992893755787,-70.01486101742879,-12.945908093180867&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455400605245029", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.02897114451035,-12.929559024900188,-70.02067616298343,-12.921474224325268&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455401792837150", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.9694109976014,-12.926684452093642,-69.96111611157265,-12.918599651518722&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455451064248226", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.80674915482568,-12.978426762611395,-69.79845254629775,-12.970341962036475&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455401354699582", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.98874471134584,-12.943931888932898,-69.98044925198187,-12.935847088357978&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455398256872358", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.03921929976411,-12.975552189804846,-70.03092278712688,-12.967467389229926&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455440621689762", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.04376571422618,-12.73265078765211,-70.03547722103691,-12.72456598707719&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455395683419804", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.10837101465115,-12.96117932577214,-70.10007498112087,-12.95309452519722&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397946049601", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.02906045107207,-12.992799626644103,-70.02076336274419,-12.984714826069183&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455446196045068", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.88794208841934,-13.004297917870266,-69.87964461583557,-12.996213117295346&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455399789025746", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.05027771463429,-12.956867466562334,-70.0419818247235,-12.948782665987414&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455402965961992", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0759130025567,-12.922372592883839,-70.06761825973196,-12.914287792308919&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455786832836365", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-68.9799335709148,-12.678033904327826,-68.97164685828102,-12.669949103752906&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455432114797048", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.03722891129024,-12.816013399041815,-70.02893768440566,-12.807928598466894&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455398092541437", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.04774202190514,-12.979864049014656,-70.03944536542319,-12.971779248439736&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455403292546064", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.07189459137285,-12.90799972885113,-70.06360032551976,-12.89991492827621&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455445856196682", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-69.91211695428794,-13.007172490676798,-69.90381938558244,-12.999087690101877&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455397842650929", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.0185727214059,-13.01148434988662,-70.01027500847444,-13.0033995493117&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455306003972158", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.02996604225024,-13.027294500322586,-70.02166780004524,-13.019209699747666&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}, {"id": "7455394761598231", "image_url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-70.06028375784271,-12.998548772257186,-70.0519864774331,-12.990463971682265&bboxSR=4326&imageSR=3857&size=400,400&format=jpg&f=image"}];
+const ANSWER_LABELS = { mine: "Mine", not_mine: "Not a mine", unsure: "Unsure" };
+// One storage key per sample, so answers from an older sample are never mixed in.
+const STORAGE_KEY = "mine_review_" + CELLS.length + "_" + CELLS[0].id;
+const answers = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+function buildCard(cell, position) {
+    const card = document.createElement("div");
+    card.className = "card " + (answers[cell.id] || "");
+    card.innerHTML = `
+        <div class="image">
+            <img src="${cell.image_url}" loading="lazy" alt="Satellite image of cell ${position}">
+            <div class="cell-outline"></div>
+            <span class="number">${position}</span>
+        </div>
+        <div class="buttons">
+            <button class="mine-button">Mine</button>
+            <button class="not-mine-button">Not a mine</button>
+            <button class="unsure-button">Unsure</button>
+        </div>`;
+    const buttons = card.querySelectorAll("button");
+    Object.keys(ANSWER_LABELS).forEach((answer, index) => {
+        buttons[index].onclick = () => saveAnswer(cell, card, answer);
+    });
+    return card;
+}
+
+function saveAnswer(cell, card, answer) {
+    answers[cell.id] = answer;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+    card.className = "card " + answer;
+    updateProgress();
+}
+
+function updateProgress() {
+    const answered = Object.keys(answers).length;
+    const mineCount = Object.values(answers).filter(answer => answer === "mine").length;
+    document.getElementById("progress").textContent =
+        `${answered} of ${CELLS.length} reviewed · ${mineCount} mines`;
+}
+
+function downloadAnswers() {
+    const rows = ["id,answer"];
+    for (const cell of CELLS) {
+        if (answers[cell.id]) {
+            rows.push(`${cell.id},${answers[cell.id]}`);
+        }
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
+    link.download = "review_labels_round2.csv";
+    link.click();
+}
+
+const gallery = document.getElementById("gallery");
+CELLS.forEach((cell, index) => gallery.appendChild(buildCard(cell, index + 1)));
+updateProgress();
+</script></body></html>
