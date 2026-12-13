@@ -23,6 +23,7 @@ Holder names are never stored: they are personal data and the model does not nee
 Usage:
     python registry_tools.py inspect <service or layer url>
     python registry_tools.py fetch <layer url> --mapping <mapping.json> --out <file.geojson>
+    python registry_tools.py merge <a.geojson> <b.geojson> ... --out <file.geojson>
     python registry_tools.py validate <file.geojson>
 """
 import argparse
@@ -52,18 +53,23 @@ MAX_FEATURES = 50000
 TOP_VALUES_SHOWN = 10
 
 
-def get_json(url, params=None):
+def get_json(url, params=None, use_post=False):
     """
-    GET a URL and parse the JSON reply, raising on HTTP or ArcGIS errors.
+    Request a URL and parse the JSON reply, raising on HTTP or ArcGIS errors.
 
     Args:
         url: address to request.
         params: query parameters.
+        use_post: send the parameters as a POST form instead of in the URL. Needed for long
+                  lists of object ids: some servers (e.g. Colombia's ANM) reject long URLs.
 
     Returns:
         The parsed JSON as a dict.
     """
-    response = requests.get(url, params=params, timeout=REQUEST_TIMEOUT_SECONDS)
+    if use_post:
+        response = requests.post(url, data=params, timeout=REQUEST_TIMEOUT_SECONDS)
+    else:
+        response = requests.get(url, params=params, timeout=REQUEST_TIMEOUT_SECONDS)
     response.raise_for_status()
     data = response.json()
     # ArcGIS reports errors with HTTP 200 and an "error" object in the body.
@@ -184,7 +190,8 @@ def fetch_layer(url, mapping):
         chunk = object_ids[start:start + PAGE_SIZE]
         page = get_json(f"{url}/query", {"objectIds": ",".join(map(str, chunk)),
                                          "outFields": ",".join(source_fields),
-                                         "returnGeometry": "true", "outSR": 4326, "f": "geojson"})
+                                         "returnGeometry": "true", "outSR": 4326, "f": "geojson"},
+                        use_post=True)
         pages.append(gpd.GeoDataFrame.from_features(page.get("features", []), crs="EPSG:4326"))
         print(f"  fetched {min(start + PAGE_SIZE, len(object_ids)):,} of {len(object_ids):,}...",
               file=sys.stderr)
@@ -234,6 +241,21 @@ def convert_to_common_schema(raw, mapping, url):
     converted["source_url"] = url
 
     return converted[COMMON_FIELDS + ["geometry"]]
+
+
+def merge_files(paths):
+    """
+    Join several files in the common schema, e.g. one per layer of the same registry.
+
+    Args:
+        paths: GeoJSON files written by fetch.
+
+    Returns:
+        GeoDataFrame with the rows of every file, WGS84.
+    """
+    parts = [gpd.read_file(path) for path in paths]
+    merged = pd.concat(parts, ignore_index=True)
+    return gpd.GeoDataFrame(merged[COMMON_FIELDS + ["geometry"]], crs="EPSG:4326")
 
 
 def validate_file(path):
@@ -302,6 +324,10 @@ def main():
     fetch_parser.add_argument("--mapping", required=True, help="JSON file describing the field mapping")
     fetch_parser.add_argument("--out", required=True, help="output GeoJSON file")
 
+    merge_parser = commands.add_parser("merge", help="join files from several layers into one")
+    merge_parser.add_argument("paths", nargs="+")
+    merge_parser.add_argument("--out", required=True, help="output GeoJSON file")
+
     validate_parser = commands.add_parser("validate", help="check a file against the common schema")
     validate_parser.add_argument("path")
 
@@ -312,6 +338,10 @@ def main():
         with open(arguments.mapping, encoding="utf-8") as mapping_file:
             mapping = json.load(mapping_file)
         result = fetch_layer(arguments.url, mapping)
+        result.to_file(arguments.out, driver="GeoJSON")
+        print(f"Saved {len(result):,} concessions to {arguments.out}")
+    elif arguments.command == "merge":
+        result = merge_files(arguments.paths)
         result.to_file(arguments.out, driver="GeoJSON")
         print(f"Saved {len(result):,} concessions to {arguments.out}")
     elif arguments.command == "validate":

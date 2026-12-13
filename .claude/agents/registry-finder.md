@@ -17,6 +17,7 @@ every row you read costs tokens, while the script handles millions for free.
 
     python registry_tools.py inspect <service or layer url>   # layers, fields, 3 sample rows
     python registry_tools.py fetch <layer url> --mapping <mapping.json> --out <file.geojson>
+    python registry_tools.py merge <a.geojson> <b.geojson> --out <file.geojson>   # registry split over several layers
     python registry_tools.py validate <file.geojson>
 
 Read the top of `registry_tools.py` once for the common schema and the mapping format.

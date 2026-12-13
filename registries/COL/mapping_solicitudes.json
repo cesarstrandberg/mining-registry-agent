@@ -1,0 +1,12 @@
+{"country": "COL",
+ "bbox": [-77.5, 5.0, -74.5, 8.5],
+ "fields": {"source_id": "CODIGO_EXPEDIENTE", "name": null, "status": "ESTADO", "mineral": "MINERALES",
+            "area_ha": "AREA_HA", "date": "FECHA_DE_SOLICITUD"},
+ "status_values": {"Solicitud en evaluación": "pending",
+                   "Solicitud en evaluación con prerrogativa de explotación": "pending",
+                   "Solicitud en evaluación sin prerrogativa de explotación": "pending",
+                   "Radicación documentos": "pending",
+                   "Solicitud archivada": "expired",
+                   "Solicitud Suspendida": "other",
+                   "Solicitud suspendida con prerrogativa de explotación": "other",
+                   "Declarada": "other"}}

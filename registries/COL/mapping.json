@@ -1,0 +1,6 @@
+{"country": "COL",
+ "bbox": [-77.5, 5.0, -74.5, 8.5],
+ "fields": {"source_id": "CODIGO_EXPEDIENTE", "name": null, "status": "ESTADO", "mineral": "MINERALES",
+            "area_ha": "AREA_HA", "date": "FECHA_DE_INSCRIPCION"},
+ "status_values": {"Activo": "granted", "Suspendido": "other", "Terminado": "expired",
+                   "Titulo terminado-en proceso de liquidacion": "expired"}}
