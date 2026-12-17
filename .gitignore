@@ -1,15 +1,18 @@
-# Large data files (embeddings etc.) - kept out of git
+# Large data files (Earth Index embeddings, model outputs, review labels)
 data/
 *.parquet
+*.npy
 
-# Screenshots and reference PDFs
+# Reference PDFs and screenshots
 *.pdf
 
-# Personal notes (emails and meeting preparation)
+# Local-only notes and drafts
 Description.TXT
 Moteforberedelse.txt
 ATT_GORA.md
+START_HAR.md
+guldjakt.html
 
-# Python clutter
+# Python
 __pycache__/
 .venv/
