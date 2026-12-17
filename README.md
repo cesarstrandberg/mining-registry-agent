@@ -116,9 +116,3 @@ agent on, for example, Ecuador.
 - Pending applications and "granted" titles say nothing about whether mining is
   actually happening there.
 
-## Context
-
-Exploratory work ahead of the Lund AI Society fellowship with
-[Earth Genome](https://www.earthgenome.org/), where a team will build classifiers on top of
-Earth Index and use LLM agents to collect government registries as training and reference
-data.

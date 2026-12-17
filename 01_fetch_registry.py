@@ -2,8 +2,8 @@
 Step 1: Fetch the government mining registry.
 
 Downloads Peru's official registry of mining concessions (INGEMMET, "Catastro Minero")
-for the project area in Madre de Dios. In the fellowship, this is the job the LLM agents
-are meant to do at scale: find registries, fetch them and turn them into training data.
+for the project area in Madre de Dios. For other countries, the registry agent
+(.claude/agents/registry-finder.md) does this job: find the registry, fetch it and convert it.
 
 Note: a CONCESSION is a permit to mine, not proof that a mine actually exists.
 That is why the registry is checked against the satellite data in step 2.
